@@ -1,6 +1,6 @@
 # Apple Music Playlist Cleaner
 
-A Foundry-native app for reviewing and reorganizing Apple Music libraries one song at a time. Built as a reference implementation for the [`palantir/aip-community-registry`](https://github.com/palantir/aip-community-registry).
+A Foundry-native app for reviewing and reorganizing Apple Music libraries one song at a time. Built as a reference implementation for the AIP Community Registry.
 
 [![Watch the demo](https://img.youtube.com/vi/8epo-1eSRuo/0.jpg)](https://youtu.be/8epo-1eSRuo)
 
@@ -10,17 +10,19 @@ A Foundry-native app for reviewing and reorganizing Apple Music libraries one so
 
 ## What it does
 
-Music libraries grow until they're unusable. This app pulls every playlist and song from an Apple Music account into Foundry, then gives you a one song at a time review UI: **Keep**, **Remove from playlist**, or **Move to another playlist**. You can also create new playlists and delete the ones you create.
+Music libraries grow until they're unusable. This app pulls every playlist and song from an Apple Music account into Foundry, then gives you a one-song-at-a-time review UI: **Keep**, **Remove from playlist**, or **Move to another playlist**. You can also create new playlists and delete the ones you create.
 
 The point isn't to be a polished consumer product. It's to show how an everyday problem maps cleanly onto Foundry primitives: JSON ingestion, ontology objects with a many-to-many link type, AIP Actions, and a function-backed multi-step write.
 
 The reference dataset is one real Apple Music library: **11 playlists, 2,335 unique songs, 2,927 playlist-song memberships.**
 
+![Playlist Cleaner Workshop app](./images/playlist_cleaner.png)
+
 ---
 
 ## Architecture
 
-![Architecture](./docs/architecture.png)
+![Architecture](./images/architecture.png)
 
 **The flow:**
 
@@ -30,6 +32,8 @@ The reference dataset is one real Apple Music library: **11 playlists, 2,335 uni
 4. The clean datasets back three ontology types: `Song`, `Playlist`, and a many-to-many `Playlist <-> Song` link.
 5. Action Types let users edit the ontology. Simple ones (Remove, Create Playlist, Delete Playlist) wrap a single ontology edit. The Move action is backed by a TypeScript Function because it needs two operations (delete the source link, add the target link) in one submission.
 6. The Workshop app reads the ontology and triggers actions on button clicks.
+
+![Workshop layout](./images/workshop.png)
 
 ---
 
@@ -66,11 +70,13 @@ Move is the interesting one. A Workshop button triggers a single ontology operat
 ```
 apple-music-playlist-cleaner/
 ├── README.md
+├── LICENSE
 ├── requirements.txt
-├── .gitignore
-├── docs/
-│   ├── architecture.png
-│   └── architecture.dot          # graphviz source
+├── images/
+│   ├── architecture.png          # architecture diagram
+│   ├── architecture.dot          # graphviz source
+│   ├── playlist_cleaner.png      # app screenshot
+│   └── workshop.png              # Workshop layout screenshot
 ├── connector/
 │   ├── apple_music_connector.py  # Apple Music REST client
 │   ├── __init__.py
@@ -87,19 +93,29 @@ apple-music-playlist-cleaner/
 │       └── raw_memberships.json
 ├── pipelines/
 │   └── transforms.py             # transform_playlists / _songs / _memberships
-├── typescript-functions/         # TypeScript Functions repo (released at 0.2.0)
-│   ├── src/
-│   │   ├── functions/
-│   │   │   └── moveSongToPlaylist.ts
-│   │   └── index.ts
-│   ├── functions.json
-│   ├── package.json
-│   └── ...
-└── ontology/
-    └── schema.md                 # property + link type definitions
+├── ontology/
+│   └── schema.md                 # property + link type definitions
+└── osdk_app/
+    └── typescript-functions/     # TypeScript Functions repo (released at 0.2.0)
+        ├── src/
+        │   ├── functions/
+        │   │   └── moveSongToPlaylist.ts
+        │   └── index.ts
+        ├── functions.json
+        ├── package.json
+        └── ...
 ```
 
 > In Foundry the three transforms live in a single `transforms.py` inside the `apple_music_transforms` repository, and the connector/scripts run locally rather than inside Foundry. The layout above is how the code is organized for this submission.
+
+---
+
+## Requirements
+
+- A Palantir Foundry enrollment.
+- An Apple Developer account with MusicKit enabled.
+- Python 3.11+ for the local connector and scripts. Dependencies are in `requirements.txt` (`PyJWT`, `requests`, `python-dotenv`).
+- Node.js for the TypeScript Functions (managed by Foundry when the Functions repo is deployed).
 
 ---
 
@@ -124,9 +140,11 @@ A Foundry REST API source stores one set of workspace-level credentials. It is b
 
 The Foundry-native patterns this app demonstrates — ontology modeling, link types, function-backed actions, Workshop UI composition — are identical whether or not the Apple write-back is wired up. Shipping the ontology-only version keeps the patterns easy to read and adapt.
 
+This submission is a code reference implementation. It does not include a Foundry Marketplace bundle (`project_file.zip`); the ontology, actions, and Workshop app are documented here and in the demo video for reviewers to recreate or adapt.
+
 ---
 
-## How to fork and run this yourself
+## Installation and configuration
 
 You'll need a Foundry enrollment, an Apple Developer account with MusicKit enabled, and the ability to capture a Music-User-Token for your own library.
 
@@ -144,7 +162,7 @@ In the [Apple Developer console](https://developer.apple.com/account/resources/i
 pip install -r requirements.txt
 ```
 
-Create a `.env` file in the project root (it is gitignored):
+Create a `.env` file in the project root (it is gitignored — never commit it):
 
 ```
 APPLE_TEAM_ID=your_team_id
@@ -178,7 +196,7 @@ Treat this token like a password.
 python3 scripts/fetch_library.py
 ```
 
-This writes `data/raw/raw_playlists.json`, `raw_songs.json`, and `raw_memberships.json`. Sample versions of these files (one real library) are included in the repo so you can inspect the expected shape.
+This writes `data/raw/raw_playlists.json`, `raw_songs.json`, and `raw_memberships.json`. Sample versions of these files (one real library) are included so you can inspect the expected shape.
 
 ### 5. Foundry setup
 
@@ -186,8 +204,22 @@ This writes `data/raw/raw_playlists.json`, `raw_songs.json`, and `raw_membership
 2. Create a Code Repository, add `pipelines/transforms.py`, and point the `Input`/`Output` RIDs at your datasets.
 3. Build the transforms to produce the clean `playlists`, `songs`, and `playlist_song_membership` datasets.
 4. Using `ontology/schema.md`, create the `Song`, `Playlist`, and `Playlist <-> Song` link types, each pointing at its backing dataset.
-5. Deploy `typescript-functions/` as a Foundry Functions repository and create the Action Types as shown in the demo video.
+5. Deploy `osdk_app/typescript-functions/` as a Foundry Functions repository and create the Action Types as shown in the demo video.
 6. Build the Workshop app: two object lists (playlists, and songs filtered by link to the active playlist), a property list for the active song, and the Keep / Remove / Move / Create / Delete buttons.
+
+---
+
+## Usage
+
+Once the Workshop app is built, the workflow is:
+
+1. Pick a playlist from the list on the left.
+2. Review songs one at a time in the center panel.
+3. For each song, click **Keep** (advance), **Remove** (drop it from this playlist), or **Move** (send it to another playlist).
+4. Use **+ New Playlist** to create a playlist, then Move songs into it.
+5. **Delete Playlist** removes a playlist you created — it is hidden on playlists synced from Apple Music.
+
+The demo video walks through the full flow, including creating a playlist, moving songs into it, and deleting it.
 
 ---
 
@@ -206,4 +238,10 @@ Not implemented:
 
 - **Set up the TypeScript Functions repo before building any actions.** I built the Remove action first as a simple link-delete, hit the Move problem (two ops, one button), then had to backtrack to stand up Functions. Functions unblock multi-step actions, keyboard shortcuts, and computed values all at once. Plan for them on day one.
 - **Add `is_user_created` to the Playlist type from the start.** I added it late, so ingested playlists carry `null` instead of `false`. The conditional-visibility logic still works (`null != true`), but it's tidier to have the schema right up front.
-- **Treat the Apple Music auth boundary as a design constraint earlier.** I started setting up a Foundry REST API source before realizing the per-user Music-User-Token requirement makes multi-tenant auth a non-starter without a custom widget. Reading Apple's MusicKit docs first would have saved a working session.
+- **Treat the Apple Music auth boundary as a design constraint on day one.** I started setting up a Foundry REST API source before realizing the per-user Music-User-Token requirement makes multi-tenant auth a non-starter without a custom widget. Reading Apple's MusicKit docs first would have saved a working session.
+
+---
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
