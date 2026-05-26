@@ -1,0 +1,4 @@
+*.p8
+.env
+.claude
+__pycache__
